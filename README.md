@@ -109,6 +109,8 @@ Not supported:
 
 Strings without a maximum length are stored as `CLOB` and `byte[]` as `BLOB`; `[MaxLength]` gives `VARCHAR(n)` and `VARBINARY(n)`. `DateTimeOffset` is `TIMESTAMP(7) WITH TIME ZONE`, `decimal` is `NUMERIC(18,2)` unless `[Precision]` says otherwise, and `TimeSpan` is an `INTERVAL`. Names are quoted, so they keep their case.
 
+Don't create schemas while other connections create tables or insert rows. In H2 2.6.260, `CREATE SCHEMA` can deadlock with them inside the server until the lock timeout (2 seconds by default) fails one of them. This includes `EnsureCreated` with a model that uses `HasDefaultSchema`, so create the database before the application starts working.
+
 `SaveChanges` sends one statement per row, so use plain SQL to load large amounts of data.
 
 ## Connection settings

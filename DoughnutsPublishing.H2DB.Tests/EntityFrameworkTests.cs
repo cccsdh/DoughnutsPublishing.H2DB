@@ -110,7 +110,7 @@ public class EntityFrameworkTests
     public async Task CreateSchema()
     {
         _connection = (await AdoNetTests.StringAsync()).ConnectionString;
-        _schema = Engines.NewName();
+        _schema = await Engines.SchemaAsync();
         await using var db = Open();
         await db.Database.OpenConnectionAsync();
         foreach (var statement in Regex.Split(db.Database.GenerateCreateScript(), @";\s*\n").Where(s => s.Trim().Length > 0))
