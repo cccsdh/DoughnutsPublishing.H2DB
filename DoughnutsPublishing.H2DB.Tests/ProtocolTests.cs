@@ -1,3 +1,5 @@
+using System.Net;
+using System.Net.Sockets;
 using System.Text;
 using DoughnutsPublishing.H2DB.Protocol;
 
@@ -103,5 +105,51 @@ public class ProtocolTests
 
         foreach (var bad in new[] { "User=sa", "File=a;Database=b", "Database=a;Port=x", "Database=a;Port=0", "Database=a;Ssl=maybe", "jdbc:h2:mem:x", "jdbc:h2:tcp://h" })
             Assert.Throws<ArgumentException>(() => H2ConnectionOptions.Parse(bad), bad);
+    }
+
+    /// <summary>
+    /// H2 can refuse a login while the driver is still sending; the connection is then reset and the reason can get lost.
+    /// </summary>
+    [TestMethod]
+    [DataRow(true)]
+    [DataRow(false)]
+    public async Task RefusedLogin_IsExplainedEvenWhenTheConnectionIsReset(bool explains)
+    {
+        using var listener = new TcpListener(IPAddress.Loopback, 0);
+        listener.Start();
+        var server = Task.Run(async () =>
+        {
+            using (var first = await AcceptLogin())
+                first.Client.Close(0); // reset
+            using var second = await AcceptLogin();
+            if (explains)
+                await second.GetStream().WriteAsync(await Bytes(w =>
+                {
+                    w.Int32(0);
+                    w.String("28000");
+                    w.String("Wrong user name or password");
+                    w.String(null);
+                    w.Int32(28000);
+                    w.String("trace");
+                }));
+        });
+
+        var options = new H2ConnectionOptions { Server = "127.0.0.1", Port = ((IPEndPoint)listener.LocalEndpoint).Port, Database = "x", User = "sa" };
+        if (explains) Assert.AreEqual(28000, (await Assert.ThrowsAsync<H2Exception>(() => H2Connection.OpenAsync(options))).ErrorCode);
+        else await Assert.ThrowsAsync<IOException>(() => H2Connection.OpenAsync(options));
+        await server.WaitAsync(TimeSpan.FromSeconds(10));
+
+        async Task<TcpClient> AcceptLogin()
+        {
+            var client = await listener.AcceptTcpClientAsync();
+            var r = new H2Reader(client.GetStream());
+            await r.Int64Async(); // versions
+            for (var i = 0; i < 3; i++) await r.StringAsync();
+            await r.BytesAsync();
+            await r.BytesAsync();
+            for (var i = await r.Int32Async() * 2; i > 0; i--) await r.StringAsync();
+            await client.GetStream().WriteAsync(await Bytes(w => { w.Int32(1); w.Int32(20); }));
+            return client;
+        }
     }
 }

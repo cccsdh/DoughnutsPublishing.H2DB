@@ -266,6 +266,8 @@ public class DriverTests
     [DynamicData(nameof(Versions))]
     public async Task Login_IsChecked(string version)
     {
+        // The first login creates the database with its password, so that must not be the wrong one
+        await (await Engines.ConnectAsync(version)).DisposeAsync();
         var wrong = await Assert.ThrowsAsync<H2Exception>(() => Engines.ConnectAsync(version, o => o.Password = "nope"));
         Assert.AreEqual(28000, wrong.ErrorCode);
         await Assert.ThrowsAsync<H2Exception>(() => Engines.ConnectAsync(version, o => o.Database = "other"));

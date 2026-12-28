@@ -21,6 +21,8 @@ internal sealed class H2Session : IAsyncDisposable
     private const int MaxOpenResults = 32;
 
     private static readonly TimeSpan CancelGrace = TimeSpan.FromSeconds(10);
+    // H2 delays its answer to a wrong password, by a few seconds after repeated failures
+    private static readonly TimeSpan RefusalWait = TimeSpan.FromSeconds(10);
     private static readonly TimeSpan CancelInterval = TimeSpan.FromMilliseconds(500);
 
     private readonly H2ConnectionOptions _options;
@@ -75,10 +77,19 @@ internal sealed class H2Session : IAsyncDisposable
         H2Session? session = null;
         try
         {
-            var (client, stream) = await OpenSocketAsync(options, cts.Token).ConfigureAwait(false);
-            session = new H2Session(options, client, stream);
-            session._r.Abort = cts.Token;
-            await session.HandshakeAsync(cts.Token).ConfigureAwait(false);
+            session = await GreetAsync(options, cts.Token).ConfigureAwait(false);
+            try
+            {
+                await session.LogInAsync(cts.Token).ConfigureAwait(false);
+            }
+            catch (IOException ex) when (ex is not H2ProtocolException)
+            {
+                // The server can refuse the login and close while the message above is on its way. The connection is then
+                // reset, which may discard the server's explanation.
+                session.Break();
+                await ThrowRefusalAsync(options, cts.Token).ConfigureAwait(false);
+                throw;
+            }
             session._r.Abort = CancellationToken.None;
             return session;
         }
@@ -88,6 +99,27 @@ internal sealed class H2Session : IAsyncDisposable
             if (ex is OperationCanceledException && !cancellationToken.IsCancellationRequested)
                 throw new TimeoutException($"No answer from the H2 server at {options.Server}:{options.Port} within {options.ConnectTimeout.TotalSeconds:0.#} seconds.", ex);
             throw;
+        }
+    }
+
+    /// <summary>Connects again, but only listens, so that nothing can get in the way of an error. Returns if there is none.</summary>
+    private static async Task ThrowRefusalAsync(H2ConnectionOptions options, CancellationToken cancellationToken)
+    {
+        using var wait = CancellationTokenSource.CreateLinkedTokenSource(cancellationToken);
+        wait.CancelAfter(RefusalWait);
+        H2Session? session = null;
+        try
+        {
+            session = await GreetAsync(options, wait.Token).ConfigureAwait(false);
+            await session.ReadStatusAsync().ConfigureAwait(false);
+        }
+        catch (Exception ex) when (ex is IOException or SocketException or OperationCanceledException)
+        {
+            cancellationToken.ThrowIfCancellationRequested();
+        }
+        finally
+        {
+            session?.Break();
         }
     }
 
@@ -112,7 +144,25 @@ internal sealed class H2Session : IAsyncDisposable
         }
     }
 
-    private async Task HandshakeAsync(CancellationToken cancellationToken)
+    /// <summary>Opens a connection up to the point where the server has accepted the protocol and starts to log the user in.</summary>
+    private static async Task<H2Session> GreetAsync(H2ConnectionOptions options, CancellationToken cancellationToken)
+    {
+        var (client, stream) = await OpenSocketAsync(options, cancellationToken).ConfigureAwait(false);
+        var session = new H2Session(options, client, stream);
+        session._r.Abort = cancellationToken;
+        try
+        {
+            await session.SendGreetingAsync(cancellationToken).ConfigureAwait(false);
+            return session;
+        }
+        catch
+        {
+            session.Break();
+            throw;
+        }
+    }
+
+    private async Task SendGreetingAsync(CancellationToken cancellationToken)
     {
         var user = _options.User.ToUpperInvariant();
         _w.Int32(ProtocolVersion);
@@ -135,7 +185,10 @@ internal sealed class H2Session : IAsyncDisposable
         await ReadStatusAsync().ConfigureAwait(false);
         var version = await _r.Int32Async().ConfigureAwait(false);
         if (version != ProtocolVersion) throw new H2ProtocolException($"The server chose protocol {version}; this driver needs {ProtocolVersion} (H2 2.0.202 or later).");
+    }
 
+    private async Task LogInAsync(CancellationToken cancellationToken)
+    {
         // The server logs the user in only now, so this is where a wrong password is reported
         _w.Int32(OpSetId);
         _w.String(_sessionId);
