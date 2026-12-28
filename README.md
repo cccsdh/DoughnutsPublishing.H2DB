@@ -42,6 +42,10 @@ The included engine (2.6.260) opens files written by H2 2.2.224, but not by 2.1.
 
 ## ADO.NET
 
+```
+dotnet add package DoughnutsPublishing.H2DB.Data
+```
+
 ```csharp
 using DoughnutsPublishing.H2DB.Data;
 
@@ -62,9 +66,38 @@ var name = await command.ExecuteScalarAsync();
 
 ## Entity Framework Core
 
-```csharp
-services.AddDbContext<AppContext>(o => o.UseH2(connectionString, h2 => h2.EnableRetryOnFailure()));
 ```
+dotnet add package DoughnutsPublishing.H2DB.EntityFrameworkCore
+```
+
+It brings the driver and the ADO.NET provider with it, and needs .NET 10 and Entity Framework Core 10.0.16 or a later 10.0 version.
+
+```csharp
+using Microsoft.EntityFrameworkCore;
+
+var options = new DbContextOptionsBuilder<LibraryContext>()
+    .UseH2("Server=localhost;Database=~/test;User=sa;Password=secret", h2 => h2.EnableRetryOnFailure())
+    .Options;
+
+await using var db = new LibraryContext(options);
+db.Books.Add(new Book { Title = "Dune", Published = new DateOnly(1965, 8, 1) });
+await db.SaveChangesAsync();
+var old = await db.Books.Where(b => b.Published.Year < 1970).OrderBy(b => b.Title).ToListAsync();
+
+class LibraryContext(DbContextOptions<LibraryContext> options) : DbContext(options)
+{
+    public DbSet<Book> Books => Set<Book>();
+}
+
+class Book
+{
+    public int Id { get; set; }
+    public required string Title { get; set; }
+    public DateOnly Published { get; set; }
+}
+```
+
+With dependency injection: `services.AddDbContext<LibraryContext>(o => o.UseH2(connectionString))`. `EnableRetryOnFailure` repeats operations that failed on a deadlock, a lock timeout or a lost connection. `UseH2` also takes an existing `H2DbConnection`.
 
 Supported: queries, `SaveChanges` with generated keys and concurrency tokens, `ExecuteUpdate` and `ExecuteDelete`, transactions, `EnsureCreated` and `GenerateCreateScript`.
 
