@@ -6,6 +6,7 @@
     <PackageReference Include="MSTest.TestAdapter" Version="4.5.3" />
     <PackageReference Include="MSTest.TestFramework" Version="4.5.3" />
     <PackageReference Include="Microsoft.NET.Test.Sdk" Version="18.13.0" />
+    <ProjectReference Include="..\DoughnutsPublishing.H2DB.EntityFrameworkCore\DoughnutsPublishing.H2DB.EntityFrameworkCore.csproj" />
     <ProjectReference Include="..\DoughnutsPublishing.H2DB.Server\DoughnutsPublishing.H2DB.Server.csproj" />
     <ProjectReference Include="..\DoughnutsPublishing.H2DB.TestHost\DoughnutsPublishing.H2DB.TestHost.csproj" />
     <Using Include="Microsoft.VisualStudio.TestTools.UnitTesting" />

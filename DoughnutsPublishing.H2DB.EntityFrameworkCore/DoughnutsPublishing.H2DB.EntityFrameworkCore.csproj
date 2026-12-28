@@ -1,0 +1,15 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup>
+    <GenerateDocumentationFile>true</GenerateDocumentationFile>
+    <NoWarn>$(NoWarn);CS1591</NoWarn>
+    <Description>Entity Framework Core 10 provider for H2 databases: options.UseH2(connectionString). Queries, SaveChanges, ExecuteUpdate and ExecuteDelete, EnsureCreated and GenerateCreateScript. No migrations or scaffolding.</Description>
+    <PackageTags>h2;h2database;database;entity-framework-core;efcore;ef;orm;provider</PackageTags>
+    <IncludeSymbols>true</IncludeSymbols>
+    <SymbolPackageFormat>snupkg</SymbolPackageFormat>
+  </PropertyGroup>
+  <ItemGroup>
+    <PackageReference Include="Microsoft.EntityFrameworkCore.Relational" Version="[10.0.16,11.0.0)" />
+    <ProjectReference Include="..\DoughnutsPublishing.H2DB.Data\DoughnutsPublishing.H2DB.Data.csproj" />
+    <None Include="..\README.md" Pack="true" PackagePath="\" />
+  </ItemGroup>
+</Project>

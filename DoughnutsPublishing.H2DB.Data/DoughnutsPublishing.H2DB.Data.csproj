@@ -1,0 +1,15 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup>
+    <GenerateDocumentationFile>true</GenerateDocumentationFile>
+    <NoWarn>$(NoWarn);CS1591</NoWarn>
+    <Description>ADO.NET provider for H2 databases, on top of the pure .NET DoughnutsPublishing.H2DB driver: DbConnection with pooling, DbCommand with named parameters, DbDataReader and DbTransaction. Connects to an H2 server.</Description>
+    <PackageTags>h2;h2database;database;ado.net;adonet;provider;sql</PackageTags>
+    <IncludeSymbols>true</IncludeSymbols>
+    <SymbolPackageFormat>snupkg</SymbolPackageFormat>
+  </PropertyGroup>
+  <ItemGroup>
+    <ProjectReference Include="..\DoughnutsPublishing.H2DB\DoughnutsPublishing.H2DB.csproj" />
+    <InternalsVisibleTo Include="DoughnutsPublishing.H2DB.Tests" />
+    <None Include="..\README.md" Pack="true" PackagePath="\" />
+  </ItemGroup>
+</Project>
