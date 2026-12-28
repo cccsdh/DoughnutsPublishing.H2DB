@@ -37,6 +37,7 @@ public static class Engines
 
     private static readonly ConcurrentDictionary<string, Lazy<Task<H2LocalServer>>> Servers = new();
     private static readonly ConcurrentDictionary<string, Lazy<Task<string?>>> Jars = new();
+    private static readonly ConcurrentQueue<string> Schemas = new();
     private static readonly string Folder = Directory.CreateTempSubdirectory("h2db-tests-").FullName;
 
     public static IEnumerable<object[]> Versions => [[Bundled], ["2.2.224"], ["2.1.214"]];
@@ -87,6 +88,21 @@ public static class Engines
             await using var db = await H2Connection.OpenAsync(options);
             await db.ExecuteAsync("ALTER USER sa SET PASSWORD 'pw d€'");
         }
+        if (version == Bundled)
+        {
+            // Created before any test runs: CREATE SCHEMA deadlocks with a CREATE TABLE on another connection. It holds H2's
+            // internal database monitor while it waits for the catalog's lock, and CREATE TABLE takes them the other way round
+            // (H2 2.6.260). Both then wait until the lock timeout.
+            var options = server.CreateConnectionOptions();
+            (options.User, options.Password, options.Create) = ("sa", "pw d€", true);
+            await using var db = await H2Connection.OpenAsync(options);
+            for (var i = 0; i < 100; i++)
+            {
+                var schema = NewName();
+                await db.ExecuteAsync($"CREATE SCHEMA \"{schema}\"");
+                Schemas.Enqueue(schema);
+            }
+        }
         return server;
     }
 
@@ -95,6 +111,13 @@ public static class Engines
         var options = await OptionsAsync(version);
         configure?.Invoke(options);
         return await H2Connection.OpenAsync(options);
+    }
+
+    /// <summary>An empty schema of the bundled engine's database, for one test.</summary>
+    public static async Task<string> SchemaAsync()
+    {
+        await OptionsAsync(Bundled); // starts the engine
+        return Schemas.TryDequeue(out var schema) ? schema : throw new InvalidOperationException("More tests than schemas: create more in StartAsync.");
     }
 
     public static string NewName() => "T" + Guid.NewGuid().ToString("N");

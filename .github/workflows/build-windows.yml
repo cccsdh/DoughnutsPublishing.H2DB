@@ -149,13 +149,15 @@ jobs:
 
       # No --skip-duplicate: nuget.org answers 409 for several rejections, and that flag would hide them all. Skip a version
       # that is already public instead, and let any other rejection fail the step. Symbols (.snupkg) go with their package.
-      # Server goes last, because it depends on H2DB.
+      # Each package comes after the ones it depends on.
       - name: Push packages to nuget.org
         if: steps.nuget-check.outputs.enabled == 'true'
         env:
           NUGET_API_KEY: ${{ steps.nuget-login.outputs.NUGET_API_KEY }}
         run: |
           for id in DoughnutsPublishing.H2DB \
+                    DoughnutsPublishing.H2DB.Data \
+                    DoughnutsPublishing.H2DB.EntityFrameworkCore \
                     DoughnutsPublishing.H2DB.Server.Runtime.win-x64 \
                     DoughnutsPublishing.H2DB.Server.Runtime.linux-x64 \
                     DoughnutsPublishing.H2DB.Server; do
