@@ -7,11 +7,21 @@
     <H2Version>2.6.260</H2Version>
     <H2Sha256>f56d88d44918981255857ae400f0df7f81cc4b085dd93b0aedccd76f76b9dbc7</H2Sha256>
 
+    <!-- Local builds only; build-windows.yml sets the version of releases -->
     <Version>0.1.0</Version>
     <Authors>S. Doug Hunt</Authors>
     <Company>Doughnuts Publishing</Company>
     <Copyright>© 2026 Doughnuts Publishing</Copyright>
     <PackageLicenseExpression>MIT</PackageLicenseExpression>
     <PackageReadmeFile>README.md</PackageReadmeFile>
+    <PackageProjectUrl>https://github.com/cccsdh/DoughnutsPublishing.H2DB</PackageProjectUrl>
+    <RepositoryUrl>https://github.com/cccsdh/DoughnutsPublishing.H2DB</RepositoryUrl>
+    <RepositoryType>git</RepositoryType>
+    <PackageReleaseNotes>https://github.com/cccsdh/DoughnutsPublishing.H2DB/releases</PackageReleaseNotes>
+
+    <!-- Source Link: a debugger can step into the source of the published packages -->
+    <PublishRepositoryUrl>true</PublishRepositoryUrl>
+    <EmbedUntrackedSources>true</EmbedUntrackedSources>
+    <ContinuousIntegrationBuild Condition="'$(GITHUB_ACTIONS)' == 'true'">true</ContinuousIntegrationBuild>
   </PropertyGroup>
 </Project>

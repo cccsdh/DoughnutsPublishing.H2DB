@@ -75,6 +75,8 @@ sh build/build-runtime.sh "$JAVA_HOME" out/win-x64
 dotnet pack DoughnutsPublishing.H2DB.Server.Runtime -p:Platform_Rid=win-x64 -p:RuntimeDir=<full path>/out/win-x64
 ```
 
+A push to `main` that changes more than documentation publishes all packages to nuget.org, if the tests pass on Windows and Linux. Versions are the UTC date and the build number, for example `2026.12.28.42`.
+
 MIT licensed. H2 and OpenJDK have their own licences; see the notices in each package.
 
 ## Test database

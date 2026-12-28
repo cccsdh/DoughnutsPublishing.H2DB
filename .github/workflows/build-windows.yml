@@ -1,0 +1,192 @@
+name: Windows Build and Release
+
+# nuget.org's Trusted Publishing policy names this file, so renaming it stops publishing. It also tests and builds for Linux.
+
+on:
+  push:
+    branches: [ main ]
+    # A push that changes only docs does not build or create a release; those changes ship with the next release.
+    paths-ignore:
+      - 'docs/**'
+      - '**/*.md'
+      - 'LICENSE'
+  pull_request:
+    branches: [ main ]
+  workflow_dispatch: {}
+
+permissions:
+  contents: read
+
+jobs:
+  test:
+    strategy:
+      matrix:
+        include:
+          - { os: windows-latest, rid: win-x64 }
+          - { os: ubuntu-latest, rid: linux-x64 }
+    runs-on: ${{ matrix.os }}
+    defaults:
+      run:
+        shell: bash
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-dotnet@v6
+        with:
+          dotnet-version: 10.0.x
+      - uses: actions/setup-java@v5
+        with:
+          distribution: temurin
+          java-version: 21
+      - run: dotnet test DoughnutsPublishing.H2DB.Tests -c Release
+      - name: Build the Java runtime
+        run: sh build/build-runtime.sh "$JAVA_HOME" "runtimes/${{ matrix.rid }}"
+      - name: Test on the trimmed runtime
+        run: |
+          cp -r "runtimes/${{ matrix.rid }}" DoughnutsPublishing.H2DB.Tests/bin/Release/net10.0/h2db/runtime
+          dotnet test DoughnutsPublishing.H2DB.Tests -c Release --no-build
+      - uses: actions/upload-artifact@v7
+        with:
+          name: runtime-${{ matrix.rid }}
+          path: runtimes
+
+  pack:
+    needs: test
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      actions: read   # to read when this run was created
+    outputs:
+      version: ${{ steps.version.outputs.version }}
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-dotnet@v6
+        with:
+          dotnet-version: 10.0.x
+      - uses: actions/setup-java@v5
+        with:
+          distribution: temurin
+          java-version: 21
+      - uses: actions/download-artifact@v8
+        with:
+          pattern: runtime-*
+          path: runtimes
+          merge-multiple: true
+      # yyyy.m.d.build: the UTC date this run was created, so a re-run keeps its version, and the workflow's run number.
+      # No leading zeros, because NuGet removes them and file names would no longer match.
+      - name: Determine version
+        id: version
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+        run: |
+          created=$(gh run view "$GITHUB_RUN_ID" --json createdAt --jq .createdAt)
+          version="$(date -u -d "$created" +%Y.%-m.%-d).$GITHUB_RUN_NUMBER"
+          echo "version=$version" >> "$GITHUB_OUTPUT"
+          echo "::notice::Version $version"
+      - run: sh build/pack.sh runtimes "${{ steps.version.outputs.version }}"
+      - uses: actions/upload-artifact@v7
+        with:
+          name: packages
+          path: artifacts/packages
+          if-no-files-found: error
+
+  publish:
+    needs: pack
+    if: github.event_name == 'push' && github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+      packages: write
+      id-token: write   # OIDC token for nuget.org Trusted Publishing
+    concurrency:
+      group: publish
+      cancel-in-progress: false
+    env:
+      VERSION: ${{ needs.pack.outputs.version }}
+    steps:
+      - uses: actions/setup-dotnet@v6
+        with:
+          dotnet-version: 10.0.x
+      - uses: actions/download-artifact@v8
+        with:
+          name: packages
+          path: packages
+
+      - name: Push packages to GitHub Packages
+        env:
+          GITHUB_PACKAGES_KEY: ${{ github.token }}
+        run: |
+          for pkg in packages/*.nupkg; do
+            dotnet nuget push "$pkg" \
+              --source "https://nuget.pkg.github.com/${{ github.repository_owner }}/index.json" \
+              --api-key "$GITHUB_PACKAGES_KEY" --skip-duplicate --no-symbols
+          done
+
+      # Publish to nuget.org with Trusted Publishing: no long-lived API key. NuGet/login trades this run's GitHub OIDC
+      # token for a temporary API key. Needs:
+      #   - a Trusted Publishing policy on nuget.org: owner cccsdh, repository DoughnutsPublishing.H2DB, workflow file
+      #     build-windows.yml, covering the DoughnutsPublishing.H2DB* package IDs
+      #   - a NUGET_USER repository secret holding the nuget.org profile name (not the email address)
+      # Without NUGET_USER the publish is skipped.
+      - name: Check nuget.org publishing is configured
+        id: nuget-check
+        env:
+          NUGET_USER: ${{ secrets.NUGET_USER }}
+        run: |
+          if [ -z "$NUGET_USER" ]; then
+            echo "::notice::NUGET_USER secret not set; skipping the nuget.org publish."
+            echo "enabled=false" >> "$GITHUB_OUTPUT"
+          else
+            echo "enabled=true" >> "$GITHUB_OUTPUT"
+          fi
+
+      - name: Log in to nuget.org (Trusted Publishing)
+        id: nuget-login
+        if: steps.nuget-check.outputs.enabled == 'true'
+        uses: NuGet/login@v1
+        with:
+          user: ${{ secrets.NUGET_USER }}
+
+      # No --skip-duplicate: nuget.org answers 409 for several rejections, and that flag would hide them all. Skip a version
+      # that is already public instead, and let any other rejection fail the step. Symbols (.snupkg) go with their package.
+      # Server goes last, because it depends on H2DB.
+      - name: Push packages to nuget.org
+        if: steps.nuget-check.outputs.enabled == 'true'
+        env:
+          NUGET_API_KEY: ${{ steps.nuget-login.outputs.NUGET_API_KEY }}
+        run: |
+          for id in DoughnutsPublishing.H2DB \
+                    DoughnutsPublishing.H2DB.Server.Runtime.win-x64 \
+                    DoughnutsPublishing.H2DB.Server.Runtime.linux-x64 \
+                    DoughnutsPublishing.H2DB.Server; do
+            lower=$(echo "$id" | tr '[:upper:]' '[:lower:]')
+            if curl -sfI "https://api.nuget.org/v3-flatcontainer/$lower/$VERSION/$lower.$VERSION.nupkg" > /dev/null; then
+              echo "::notice::$id $VERSION is already on nuget.org; skipping."
+              continue
+            fi
+            dotnet nuget push "packages/$id.$VERSION.nupkg" --source https://api.nuget.org/v3/index.json --api-key "$NUGET_API_KEY"
+          done
+
+      - name: Create or update GitHub release
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+        run: |
+          tag="v$VERSION"
+          # Creation fails harmlessly if an earlier attempt of this run already created the release.
+          gh release create "$tag" --target "$GITHUB_SHA" --title "Release $VERSION" \
+            --notes "Automated release created by CI for version $VERSION." \
+            || gh release view "$tag" > /dev/null
+          gh release upload "$tag" packages/*.nupkg --clobber
+
+      - name: Prune old releases (keep last 5)
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+        run: |
+          gh api "repos/$GITHUB_REPOSITORY/releases?per_page=100" --paginate \
+            --jq '.[] | select((.draft or .prerelease) | not) | .tag_name' \
+            | { grep -E '^v[0-9]+(\.[0-9]+){3}$' || true; } | sort -V | head -n -5 \
+            | while read -r tag; do
+                gh release delete "$tag" --cleanup-tag --yes || true
+              done
