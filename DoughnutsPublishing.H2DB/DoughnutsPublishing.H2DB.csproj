@@ -1,0 +1,15 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup>
+    <GenerateDocumentationFile>true</GenerateDocumentationFile>
+    <NoWarn>$(NoWarn);CS1591</NoWarn>
+    <Description>Pure .NET client for H2 databases (2.0.202 and later). Speaks H2's own TCP protocol: no ADO.NET, no IKVM, no Java in your process, no dependencies.</Description>
+    <PackageTags>h2;h2database;database;client;driver;sql</PackageTags>
+    <IncludeSymbols>true</IncludeSymbols>
+    <SymbolPackageFormat>snupkg</SymbolPackageFormat>
+  </PropertyGroup>
+  <ItemGroup>
+    <InternalsVisibleTo Include="DoughnutsPublishing.H2DB.Server" />
+    <InternalsVisibleTo Include="DoughnutsPublishing.H2DB.Tests" />
+    <None Include="..\README.md" Pack="true" PackagePath="\" />
+  </ItemGroup>
+</Project>

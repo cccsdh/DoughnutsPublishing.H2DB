@@ -1,0 +1,17 @@
+<Project>
+  <PropertyGroup>
+    <TargetFramework>net10.0</TargetFramework>
+    <ImplicitUsings>enable</ImplicitUsings>
+    <Nullable>enable</Nullable>
+    <!-- The H2 engine that ships with the Server package and that tests use by default -->
+    <H2Version>2.6.260</H2Version>
+    <H2Sha256>f56d88d44918981255857ae400f0df7f81cc4b085dd93b0aedccd76f76b9dbc7</H2Sha256>
+
+    <Version>0.1.0</Version>
+    <Authors>S. Doug Hunt</Authors>
+    <Company>Doughnuts Publishing</Company>
+    <Copyright>© 2026 Doughnuts Publishing</Copyright>
+    <PackageLicenseExpression>MIT</PackageLicenseExpression>
+    <PackageReadmeFile>README.md</PackageReadmeFile>
+  </PropertyGroup>
+</Project>

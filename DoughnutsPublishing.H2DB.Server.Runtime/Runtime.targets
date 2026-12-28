@@ -1,0 +1,6 @@
+<Project>
+  <!-- A Java runtime started as a separate process, so it stays outside a single-file application. -->
+  <ItemGroup>
+    <None Include="$(MSBuildThisFileDirectory)..\runtime\**\*" Link="h2db\runtime\%(RecursiveDir)%(Filename)%(Extension)" CopyToOutputDirectory="PreserveNewest" ExcludeFromSingleFile="true" Visible="false" />
+  </ItemGroup>
+</Project>

@@ -1,0 +1,7 @@
+bin/
+obj/
+.vs/
+.cr/
+artifacts/
+TestResults/
+*.user

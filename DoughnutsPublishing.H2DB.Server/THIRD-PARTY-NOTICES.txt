@@ -1,0 +1,7 @@
+This package includes the unmodified H2 Database Engine (engine/h2-*.jar), Copyright 2004-2026 H2 Group and contributors.
+It is dual-licensed under the Mozilla Public License 2.0 (https://www.mozilla.org/MPL/2.0/) and the Eclipse Public License
+1.0 (https://opensource.org/licenses/eclipse-1.0.php).
+Source code: https://github.com/h2database/h2database (the tag matching the version in the file name) and the -sources.jar at
+https://repo1.maven.org/maven2/com/h2database/h2/
+
+The rest of the package is licensed under the MIT License.

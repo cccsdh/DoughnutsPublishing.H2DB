@@ -1,0 +1,21 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <!-- Holds only files: dotnet pack -p:Platform_Rid=win-x64 -p:RuntimeDir=<output of build/build-runtime.sh> -->
+  <PropertyGroup>
+    <Platform_Rid Condition="'$(Platform_Rid)' == ''">win-x64</Platform_Rid>
+    <PackageId>DoughnutsPublishing.H2DB.Server.Runtime.$(Platform_Rid)</PackageId>
+    <Description>Trimmed Java 21 runtime ($(Platform_Rid)) for DoughnutsPublishing.H2DB.Server, so applications can open H2 database files on machines without Java.</Description>
+    <PackageLicenseExpression />
+    <PackageLicenseFile>LICENSE.txt</PackageLicenseFile>
+    <IncludeBuildOutput>false</IncludeBuildOutput>
+    <SuppressDependenciesWhenPacking>true</SuppressDependenciesWhenPacking>
+    <NoWarn>$(NoWarn);NU5128;NU5100</NoWarn>
+  </PropertyGroup>
+  <ItemGroup>
+    <None Include="$(RuntimeDir)\**\*" Pack="true" PackagePath="runtime" Visible="false" Condition="'$(RuntimeDir)' != ''" />
+    <None Include="Runtime.targets" Pack="true" PackagePath="buildTransitive\$(PackageId).targets" />
+    <None Include="LICENSE.txt;..\README.md" Pack="true" PackagePath="\" />
+  </ItemGroup>
+  <Target Name="RequireRuntime" BeforeTargets="GenerateNuspec">
+    <Error Condition="!Exists('$(RuntimeDir)\release')" Text="Set RuntimeDir to a runtime made with build/build-runtime.sh." />
+  </Target>
+</Project>

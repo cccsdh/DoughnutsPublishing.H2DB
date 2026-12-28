@@ -1,0 +1,6 @@
+<Solution>
+  <Project Path="DoughnutsPublishing.H2DB.Server/DoughnutsPublishing.H2DB.Server.csproj" />
+  <Project Path="DoughnutsPublishing.H2DB.TestHost/DoughnutsPublishing.H2DB.TestHost.csproj" />
+  <Project Path="DoughnutsPublishing.H2DB.Tests/DoughnutsPublishing.H2DB.Tests.csproj" />
+  <Project Path="DoughnutsPublishing.H2DB/DoughnutsPublishing.H2DB.csproj" />
+</Solution>

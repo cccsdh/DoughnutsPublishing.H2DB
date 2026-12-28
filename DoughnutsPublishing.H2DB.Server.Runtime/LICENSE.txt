@@ -1,0 +1,5 @@
+This package contains a modular Java runtime made with jlink from an unmodified OpenJDK 21 distribution.
+
+OpenJDK is licensed under the GNU General Public License, version 2, with the Classpath Exception. The full licence and the
+notices for third-party components are in the runtime/legal folder of this package. The file runtime/release names the
+exact version and vendor. Source code: https://github.com/openjdk/jdk21u

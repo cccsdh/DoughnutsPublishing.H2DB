@@ -1,0 +1,36 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup>
+    <GenerateDocumentationFile>true</GenerateDocumentationFile>
+    <NoWarn>$(NoWarn);CS1591</NoWarn>
+    <Description>Opens local H2 database files from .NET by running the official H2 engine in a hidden, automatically managed process. Includes the H2 engine; add a DoughnutsPublishing.H2DB.Server.Runtime package to ship Java as well.</Description>
+    <PackageTags>h2;h2database;database;embedded;mv.db;sql</PackageTags>
+    <IncludeSymbols>true</IncludeSymbols>
+    <SymbolPackageFormat>snupkg</SymbolPackageFormat>
+    <!-- Kept between builds; both files are produced by the target below -->
+    <EngineDir>$(MSBuildProjectDirectory)\obj\engine\</EngineDir>
+    <H2Jar>$(EngineDir)h2-$(H2Version).jar</H2Jar>
+    <LauncherJar>$(EngineDir)h2-launcher.jar</LauncherJar>
+    <JdkBin Condition="'$(JAVA_HOME)' != ''">$([MSBuild]::EnsureTrailingSlash('$(JAVA_HOME)'))bin/</JdkBin>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <ProjectReference Include="..\DoughnutsPublishing.H2DB\DoughnutsPublishing.H2DB.csproj" />
+    <InternalsVisibleTo Include="DoughnutsPublishing.H2DB.Tests" />
+    <InternalsVisibleTo Include="DoughnutsPublishing.H2DB.TestHost" />
+  </ItemGroup>
+
+  <!-- Copied to every project that references this one -->
+  <ItemGroup>
+    <None Include="$(H2Jar);$(LauncherJar)" Link="h2db\%(Filename)%(Extension)" CopyToOutputDirectory="PreserveNewest" ExcludeFromSingleFile="true" Pack="true" PackagePath="engine" />
+    <None Include="buildTransitive\*.targets" Pack="true" PackagePath="buildTransitive" />
+    <None Include="THIRD-PARTY-NOTICES.txt;..\README.md" Pack="true" PackagePath="\" />
+  </ItemGroup>
+
+  <!-- Building needs a JDK (11 or later) in JAVA_HOME or on the PATH -->
+  <Target Name="PrepareEngine" BeforeTargets="AssignTargetPaths;GetCopyToOutputDirectoryItems;_GetPackageFiles" Inputs="java\H2Launcher.java;$(MSBuildProjectFile);..\Directory.Build.props" Outputs="$(LauncherJar)">
+    <DownloadFile SourceUrl="https://repo1.maven.org/maven2/com/h2database/h2/$(H2Version)/h2-$(H2Version).jar" DestinationFolder="$(EngineDir)" SkipUnchangedFiles="true" Condition="!Exists('$(H2Jar)')" />
+    <VerifyFileHash File="$(H2Jar)" Hash="$(H2Sha256)" Algorithm="SHA256" />
+    <Exec Command="&quot;$(JdkBin)javac&quot; --release 11 -cp &quot;$(H2Jar)&quot; -d &quot;$(EngineDir)classes&quot; &quot;$(MSBuildProjectDirectory)/java/H2Launcher.java&quot;" />
+    <Exec Command="&quot;$(JdkBin)jar&quot; --create --file &quot;$(LauncherJar)&quot; -C &quot;$(EngineDir)classes&quot; ." />
+  </Target>
+</Project>

@@ -1,0 +1,6 @@
+<Project>
+  <!-- The jars are read by Java, so they stay separate files even in a single-file application. -->
+  <ItemGroup>
+    <None Include="$(MSBuildThisFileDirectory)..\engine\*.jar" Link="h2db\%(RecursiveDir)%(Filename)%(Extension)" CopyToOutputDirectory="PreserveNewest" ExcludeFromSingleFile="true" Visible="false" />
+  </ItemGroup>
+</Project>
