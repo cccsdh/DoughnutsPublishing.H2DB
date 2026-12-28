@@ -256,10 +256,13 @@ public class DriverTests
     public async Task OverlappingUse_IsRefused()
     {
         await using var db = await Engines.ConnectAsync(Engines.Bundled);
-        var slow = db.QueryScalarAsync(LongQuery, timeout: TimeSpan.FromSeconds(1));
-        await Task.Delay(300);
+        await using var statement = await db.PrepareAsync(LongQuery);
+        using var cts = new CancellationTokenSource();
+        var slow = statement.QueryAsync(cancellationToken: cts.Token); // in use as soon as the call returns
         await Assert.ThrowsAsync<InvalidOperationException>(() => db.ExecuteAsync("SELECT 1"));
-        await Assert.ThrowsAsync<TimeoutException>(() => slow);
+        await cts.CancelAsync();
+        await Assert.ThrowsAsync<OperationCanceledException>(() => slow);
+        Assert.AreEqual(1, await db.QueryScalarAsync("SELECT 1"));
     }
 
     [TestMethod]
